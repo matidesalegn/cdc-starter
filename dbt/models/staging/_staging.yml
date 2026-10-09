@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: Current state of each order. One row per order_id.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["placed", "paid", "shipped", "cancelled"]
+      - name: amount
+        data_tests: [not_null]
+      - name: cdc_version
+        description: The LSN that produced this row.
+        data_tests: [not_null]

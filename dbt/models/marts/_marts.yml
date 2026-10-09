@@ -1,0 +1,10 @@
+version: 2
+
+models:
+  - name: orders_by_status
+    description: Orders, amount and the latest change, by status.
+    columns:
+      - name: status
+        data_tests: [not_null, unique]
+      - name: order_count
+        data_tests: [not_null]

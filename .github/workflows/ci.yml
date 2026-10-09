@@ -1,0 +1,22 @@
+# Runs the whole demo, end to end, on a fresh runner: start, register, change data, dbt build
+# and test, then the reconciliation, lag and connector checks.
+name: end-to-end
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the demo
+        run: make demo
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose --profile tools logs --no-color --tail=200
+      - name: Clean up
+        if: always()
+        run: make down

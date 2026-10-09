@@ -1,0 +1,20 @@
+name: cdc_starter
+version: "1.0.0"
+config-version: 2
+profile: cdc_starter
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "logs"]
+
+models:
+  cdc_starter:
+    # Staging is views: it only reads the current state and renames, so storing it would add
+    # a second copy of the data that can go stale between runs.
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: raw
+    description: CDC landing tables, written only by the ClickHouse materialized views.
+    database: raw
+    schema: raw
+    # Freshness on the source catches a stopped pipeline while the marts still look fine.
+    freshness:
+      warn_after: {count: 6, period: hour}
+      error_after: {count: 24, period: hour}
+    loaded_at_field: "toDateTime(_synced_at)"
+    tables:
+      - name: orders
+        description: Orders as replicated from PostgreSQL, one row per version until merged.
+        columns:
+          - name: order_id
+            description: The source primary key, and the ReplacingMergeTree sort key.
+          - name: _version
+            description: PostgreSQL LSN of the change; the latest version wins.
+          - name: _is_deleted
+            description: 1 for a delete.
