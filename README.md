@@ -18,7 +18,7 @@ gigabytes of memory in total.
 
 ![Walkthrough](docs/images/walkthrough.gif)
 
-[Watch the 1080p walkthrough (MP4)](docs/video/walkthrough.mp4). It is a captioned slideshow made from
+[Watch the 1080p walkthrough (MP4)](docs/video/walkthrough.mp4) or [on YouTube](https://youtu.be/USdmt5jHRDE). It is a captioned slideshow made from
 real terminal output of a full run and a broken-on-purpose test, not a screen recording.
 
 ## How data moves
