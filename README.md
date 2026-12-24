@@ -127,11 +127,9 @@ passwords; the connector config is filled in with `sed`.
 
 ## Where it comes from
 
-It is the core of two larger public projects of mine:
-- [wb-cdc-analytics](https://github.com/matidesalegn/wb-cdc-analytics), with Airflow, Prometheus and
-  alert runbooks;
-- [kiva-microfinance-loan-cdc-analytics](https://github.com/matidesalegn/kiva-microfinance-loan-cdc-analytics),
-  with Dagster and a reconciliation monitor.
+It is the core of a larger public project of mine,
+[wb-cdc-analytics](https://github.com/matidesalegn/wb-cdc-analytics), with Airflow, Prometheus and
+alert runbooks.
 
 The [CDC pipeline checklist](https://matidata.ethioneural.com/resources/cdc-pipeline-checklist) and the
 [step-by-step guide](https://matidata.ethioneural.com/resources/cdc-build-guide) explain each choice.
