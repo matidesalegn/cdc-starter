@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Test the checks
+        run: make test
       - name: Run the demo
         run: make demo
       - name: Show container logs on failure

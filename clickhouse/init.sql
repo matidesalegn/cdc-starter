@@ -34,7 +34,7 @@ CREATE TABLE raw.orders
     order_id        UInt64,
     customer_id     UInt64,
     status          LowCardinality(String),
-    amount          Float64,
+    amount          Decimal(12, 2),
     src_updated_at  DateTime64(6, 'UTC'),
     _op             LowCardinality(String),
     _version        UInt64,
@@ -46,12 +46,15 @@ ENGINE = ReplacingMergeTree(_version, _is_deleted)
 ORDER BY order_id;
 
 -- A delete arrives as a row with only the key filled in and __deleted = 'true'.
+-- amount is money, so it stays exact all the way: numeric(12,2) in the source, text on the
+-- wire (decimal.handling.mode = string), Decimal(12, 2) here. An amount that cannot be read
+-- becomes 0, and make check reports it, because it compares every order's amount.
 CREATE MATERIALIZED VIEW raw.mv_orders TO raw.orders AS
 SELECT
     JSONExtractUInt(payload, 'order_id')                                              AS order_id,
     JSONExtractUInt(payload, 'customer_id')                                           AS customer_id,
     JSONExtractString(payload, 'status')                                              AS status,
-    JSONExtractFloat(payload, 'amount')                                               AS amount,
+    toDecimal64OrZero(JSONExtractString(payload, 'amount'), 2)                        AS amount,
     parseDateTime64BestEffortOrZero(JSONExtractString(payload, 'updated_at'), 6, 'UTC') AS src_updated_at,
     JSONExtractString(payload, '__op')                                                AS _op,
     JSONExtractUInt(payload, '__lsn')                                                 AS _version,
