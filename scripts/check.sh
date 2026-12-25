@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The checks infrastructure metrics do not give you. Exits non-zero when any of them fails.
 #   1. The connector and its task are RUNNING, from the Kafka Connect API.
-#   2. Row counts and order states agree between the source and the warehouse.
+#   2. Row counts agree, and every order has the same customer, status and amount in both.
 #   3. Lag, measured against the heartbeat, is under the limit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,13 +17,14 @@ warehouse_sql() { docker compose exec -T clickhouse clickhouse-client --user "$C
 
 # 1. Connector health.
 status=$(curl -sf "http://127.0.0.1:${CONNECT_HOST_PORT:-48083}/connectors/cdc-starter/status" || true)
-if grep -q '"connector":{"state":"RUNNING"' <<<"$status" && ! grep -q '"state":"FAILED"' <<<"$status" && grep -q '"tasks":\[{' <<<"$status"; then
+if grep -q '"connector":{"state":"RUNNING"' <<<"$status" && grep -q '"tasks":\[{"id":0,"state":"RUNNING"' <<<"$status"; then
   pass "connector and task RUNNING"
 else
   fail "connector not healthy: ${status:-no response}"
 fi
 
-# 2. Reconciliation: counts and the state of every order.
+# 2. Reconciliation: counts, then every order column by column. Comparing the status alone would
+#    pass a warehouse that holds the wrong amount.
 src_count=$(source_sql "SELECT count(*) FROM app.orders;")
 wh_count=$(warehouse_sql "SELECT count() FROM raw.orders FINAL WHERE _is_deleted = 0")
 if [[ "$src_count" == "$wh_count" ]]; then
@@ -31,13 +32,13 @@ if [[ "$src_count" == "$wh_count" ]]; then
 else
   fail "row counts differ: source $src_count, warehouse $wh_count"
 fi
-src_states=$(source_sql "SELECT coalesce(string_agg(order_id || ':' || status, ',' ORDER BY order_id), '') FROM app.orders;")
-wh_states=$(warehouse_sql "SELECT arrayStringConcat(groupArray(concat(toString(order_id), ':', status)), ',')
-                           FROM (SELECT order_id, status FROM raw.orders FINAL WHERE _is_deleted = 0 ORDER BY order_id)")
-if [[ "$src_states" == "$wh_states" ]]; then
-  pass "every order has the same state in both"
+src_orders=$(source_sql "SELECT coalesce(string_agg(concat_ws(':', order_id, customer_id, status, amount), ',' ORDER BY order_id), '') FROM app.orders;")
+wh_orders=$(warehouse_sql "SELECT arrayStringConcat(groupArray(concat(toString(order_id), ':', toString(customer_id), ':', status, ':', toDecimalString(amount, 2))), ',')
+                           FROM (SELECT order_id, customer_id, status, amount FROM raw.orders FINAL WHERE _is_deleted = 0 ORDER BY order_id)")
+if [[ "$src_orders" == "$wh_orders" ]]; then
+  pass "every order matches in both (customer, status, amount)"
 else
-  fail "order states differ: source [$src_states], warehouse [$wh_states]"
+  fail "orders differ: source [$src_orders], warehouse [$wh_orders]"
 fi
 
 # 3. Lag against the heartbeat. No heartbeat yet means no data, which is not the same as zero lag.

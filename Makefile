@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: help up demo dbt check stop down
+.PHONY: help up demo dbt check test stop down
 
 help: ## List the targets
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-6s %s\n", $$1, $$2}'
@@ -22,6 +22,9 @@ dbt: .env ## Build and test the dbt models
 
 check: .env ## Reconcile source and warehouse, check lag and connector health
 	./scripts/check.sh
+
+test: ## Test the checks themselves, without containers
+	./scripts/test_checks.sh
 
 stop: ## Stop the containers and keep the data
 	docker compose --profile tools stop

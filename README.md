@@ -57,7 +57,7 @@ make check
 |---|---|
 | Connector and task RUNNING, from the Kafka Connect API | A failed or paused connector, even when the containers are up |
 | Row counts agree between source and warehouse | Lost or extra rows |
-| Every order has the same state in both | Changes that have not arrived yet, even when the counts happen to match |
+| Every order has the same customer, status and amount in both | Changes that have not arrived yet, or arrived wrong, even when the counts happen to match |
 | Lag against the heartbeat, under a limit | A connector that has stopped keeping up, even when no business table is changing |
 
 Try it. Pause the connector, change the source, and run the checks:
@@ -67,7 +67,7 @@ set -a; . ./.env; set +a
 curl -X PUT "http://127.0.0.1:${CONNECT_HOST_PORT}/connectors/cdc-starter/pause"
 docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "UPDATE app.orders SET status = 'cancelled' WHERE order_id = 2;"
-make check      # fails: connector paused, order states differ
+make check      # fails: connector paused, orders differ
 curl -X PUT "http://127.0.0.1:${CONNECT_HOST_PORT}/connectors/cdc-starter/resume"
 make check      # passes again once the change arrives: nothing was lost
 ```
@@ -85,6 +85,9 @@ and the heartbeat lag notice. That is why the checks are layered.
 - **Deletes are rows.** The connector rewrites a delete as a row with `__deleted = 'true'`, and
   `ReplacingMergeTree(_version, _is_deleted)` hides it under `FINAL`. Without this, a delete
   either vanishes or comes back as an empty row.
+- **Money is never a float.** `amount` is `numeric(12,2)` in PostgreSQL, text on the wire
+  (`decimal.handling.mode` is `string`) and `Decimal(12, 2)` in ClickHouse, so totals are exact. A
+  floating point total drifts by an amount that depends on the order the rows are added in.
 - **Raw JSON first.** The Kafka engine reads a string and the view types it, so a malformed
   message is skipped instead of stalling the consumer.
 - **The current-state read lives in one macro.** Forgetting `FINAL` gives duplicates, and
@@ -103,7 +106,7 @@ and the heartbeat lag notice. That is why the checks are layered.
 2. Add it to `table.include.list` in `connect/postgres-source.json`.
 3. In `clickhouse/init.sql`, copy the orders block: a Kafka engine table for
    `cdc.<schema>.<table>`, a landing table ordered by your key, and a materialized view that
-   extracts your columns.
+   extracts your columns. Give money a `Decimal` column, as `amount` has.
 4. Declare it as a dbt source, read it through `current_state`, and add tests for its grain.
 5. Extend `scripts/check.sh` to reconcile it.
 
@@ -118,6 +121,7 @@ on empty volumes.
 | `make up` | Start the stack and register the connector |
 | `make dbt` | Build and test the dbt models |
 | `make check` | Reconcile, measure lag, check connector health |
+| `make test` | Give `make check` ten faulty answers and confirm it reports each one. No containers, so the SQL itself is not run; `make demo` does that |
 | `make stop` | Stop the containers and keep the data |
 | `make down` | Remove the containers and all data |
 

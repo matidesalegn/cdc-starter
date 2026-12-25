@@ -18,7 +18,7 @@
   "snapshot.mode": "initial",
 
   "time.precision.mode": "connect",
-  "decimal.handling.mode": "double",
+  "decimal.handling.mode": "string",
 
   "heartbeat.interval.ms": "5000",
   "heartbeat.action.query": "UPDATE app.cdc_heartbeat SET beat_at = now(), beat_count = beat_count + 1 WHERE id = 1",

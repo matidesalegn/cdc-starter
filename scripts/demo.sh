@@ -22,11 +22,11 @@ echo "Deleting one"
 source_sql "DELETE FROM app.orders WHERE order_id = 4;"
 
 echo "Waiting for the warehouse to match the source"
-expected=$(source_sql "SELECT string_agg(order_id || ':' || status, ',' ORDER BY order_id) FROM app.orders;")
+expected=$(source_sql "SELECT string_agg(concat_ws(':', order_id, customer_id, status, amount), ',' ORDER BY order_id) FROM app.orders;")
 actual=""
 for _ in $(seq 1 60); do
-  actual=$(warehouse_sql "SELECT arrayStringConcat(groupArray(concat(toString(order_id), ':', status)), ',')
-                          FROM (SELECT order_id, status FROM raw.orders FINAL WHERE _is_deleted = 0 ORDER BY order_id)")
+  actual=$(warehouse_sql "SELECT arrayStringConcat(groupArray(concat(toString(order_id), ':', toString(customer_id), ':', status, ':', toDecimalString(amount, 2))), ',')
+                          FROM (SELECT order_id, customer_id, status, amount FROM raw.orders FINAL WHERE _is_deleted = 0 ORDER BY order_id)")
   if [[ "$actual" == "$expected" ]]; then
     echo "The warehouse matches the source: $actual"
     exit 0
